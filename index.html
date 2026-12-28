@@ -382,6 +382,9 @@
       let gamepadDirection = 0;
       let gamepadStartPressed = false;
       let gamepadConnected = false;
+      let gamepadApiAvailable = typeof navigator.getGamepads === "function";
+      let gamepadName = "";
+      let gamepadMapping = "";
       let controlMode = "keyboard";
 
       function reportStorageError(error) {
@@ -596,19 +599,28 @@
       }
 
       function setGamepadConnected(connected) {
-        if (gamepadConnected === connected) return;
-        gamepadConnected = connected;
+        const nextName = connected ? connected.id : "";
+        const nextMapping = connected ? connected.mapping : "";
+        const isConnected = Boolean(connected);
+        if (gamepadConnected === isConnected && gamepadName === nextName && gamepadMapping === nextMapping) return;
+        gamepadConnected = isConnected;
+        gamepadName = nextName;
+        gamepadMapping = nextMapping;
         updateControlSettings();
       }
 
       function updateControlSettings() {
         controllerStatusEl.textContent = controlMode === "gamepad"
-          ? gamepadConnected ? "Controle conectado" : "Controle não encontrado — teclado disponível"
+          ? !gamepadApiAvailable
+            ? "Chrome não reconheceu controles nesta página"
+            : gamepadConnected ? "Controle conectado" : "Aguardando controle — aperte um botão"
           : gamepadConnected ? "Controle conectado — selecione em ⚙" : "Desvie do trânsito e vá longe";
         settingsHelp.textContent = controlMode === "gamepad"
-          ? gamepadConnected
-            ? "Controle conectado. Use o analógico esquerdo ou o direcional para mudar de faixa; ✕ inicia a corrida."
-            : "Nenhum controle encontrado. Conecte o controle ou use o teclado e o joystick de toque enquanto isso."
+          ? !gamepadApiAvailable
+            ? "Este navegador não disponibilizou a API de controles. Tente abrir o app atualizado no Chrome, reconecte o controle e toque em um botão. O teclado e o joystick de toque continuam disponíveis."
+            : gamepadConnected
+              ? `Detectado: ${gamepadName || "controle"} (${gamepadMapping || "mapeamento do navegador"}). Use o analógico esquerdo ou o direcional; ✕ inicia a corrida.`
+              : "Conecte o PS4 por Bluetooth, volte ao jogo e aperte um botão. Enquanto isso, o teclado e o joystick de toque continuam disponíveis."
           : "Use ← → ou A / D no teclado. O joystick de toque continua disponível.";
         for (const option of document.querySelectorAll("[data-control-mode]")) {
           option.setAttribute("aria-pressed", String(option.dataset.controlMode === controlMode));
@@ -628,7 +640,13 @@
       }
 
       function pollGamepad() {
-        if (typeof navigator.getGamepads !== "function") return;
+        gamepadApiAvailable = typeof navigator.getGamepads === "function";
+        if (!gamepadApiAvailable) {
+          setGamepadConnected(null);
+          gamepadDirection = 0;
+          gamepadStartPressed = false;
+          return;
+        }
         const gamepads = navigator.getGamepads();
         let gamepad = null;
         for (const candidate of gamepads) {
@@ -637,7 +655,7 @@
             break;
           }
         }
-        setGamepadConnected(Boolean(gamepad));
+        setGamepadConnected(gamepad);
         if (controlMode !== "gamepad" || !gamepad) {
           gamepadDirection = 0;
           gamepadStartPressed = false;
@@ -662,7 +680,7 @@
         const crossPressed = Boolean(buttons[0] && buttons[0].pressed);
         const startPressed = Boolean(buttons[9] && buttons[9].pressed);
         const shouldStart = crossPressed || startPressed;
-        if (shouldStart && !gamepadStartPressed && state !== "playing") startGame();
+        if (shouldStart && !gamepadStartPressed && state !== "playing" && !controlsDialog.open) startGame();
         gamepadStartPressed = shouldStart;
       }
 
@@ -757,6 +775,15 @@
         }
       });
       window.addEventListener("resize", resize);
+      window.addEventListener("gamepadconnected", event => {
+        gamepadApiAvailable = typeof navigator.getGamepads === "function";
+        setGamepadConnected(event.gamepad);
+      });
+      window.addEventListener("gamepaddisconnected", () => {
+        setGamepadConnected(null);
+        gamepadDirection = 0;
+        gamepadStartPressed = false;
+      });
       resize();
       updateControlSettings();
       requestAnimationFrame(frame);

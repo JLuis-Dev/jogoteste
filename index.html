@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#101820">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Corrida">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <title>Corrida de Rua</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #101820;
+      color: #f5f7f8;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100svh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 50% 100%, rgba(24, 91, 79, .46), transparent 58%),
+        #101820;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .game {
+      width: min(100vw, 440px);
+      height: min(100svh, 820px);
+      min-height: 560px;
+      padding: 16px 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    header, .scoreboard, .controls { display: flex; align-items: center; }
+    header { justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      background: #c7f36b;
+      color: #17251c;
+      font-size: 20px;
+    }
+    h1 { margin: 0; font-size: 16px; letter-spacing: .02em; }
+    .subtitle { margin-top: 2px; color: #9aa8a9; font-size: 11px; }
+    .best-pill {
+      padding: 7px 10px;
+      border: 1px solid #33434a;
+      border-radius: 999px;
+      color: #c7f36b;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .settings-button, .dialog-close {
+      display: grid;
+      place-items: center;
+      border: 1px solid #33434a;
+      background: #1a272e;
+      color: #f5f7f8;
+    }
+    .settings-button {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      font-size: 20px;
+    }
+    .settings-button:active, .dialog-close:active { background: #293a3f; }
+
+    .controls-dialog {
+      width: min(calc(100% - 32px), 360px);
+      padding: 20px;
+      border: 1px solid #405159;
+      border-radius: 20px;
+      background: #17242b;
+      color: #f5f7f8;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, .55);
+    }
+    .controls-dialog::backdrop { background: rgba(5, 11, 14, .72); backdrop-filter: blur(4px); }
+    .dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .dialog-heading h2 { margin: 6px 0 0; font-size: 22px; }
+    .dialog-close {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      font-size: 22px;
+      line-height: 1;
+    }
+    .settings-help { min-height: 42px; margin: 14px 0; color: #aab8ba; font-size: 13px; line-height: 1.5; }
+    .mode-options { display: grid; gap: 9px; }
+    .mode-option {
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border: 1px solid #33434a;
+      border-radius: 13px;
+      background: #1d2b32;
+      color: #f5f7f8;
+      text-align: left;
+    }
+    .mode-option[aria-pressed="true"] { border-color: #c7f36b; background: #26372f; }
+    .mode-name { font-size: 14px; font-weight: 750; }
+    .mode-detail { color: #9aa8a9; font-size: 11px; text-align: right; }
+    }
+
+    .scoreboard { gap: 10px; }
+    .score-card {
+      flex: 1;
+      padding: 10px 13px;
+      border: 1px solid #27363e;
+      border-radius: 14px;
+      background: rgba(24, 36, 43, .92);
+    }
+    .score-label { color: #91a0a3; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+    .score-value { margin-top: 2px; font-size: 22px; font-weight: 800; line-height: 1.1; }
+    .speed-card { text-align: right; }
+    .speed-value { color: #c7f36b; }
+    .rank-card { min-width: 0; }
+    .rank-card .score-value { overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
+    .rank-next { margin-top: 4px; color: #91a0a3; font-size: 9px; white-space: nowrap; }
+
+    .track-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      border: 1px solid #33434a;
+      border-radius: 22px;
+      background: #283b37;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .28);
+      isolation: isolate;
+    }
+    canvas { width: 100%; height: 100%; display: block; }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: rgba(8, 16, 19, .67);
+      backdrop-filter: blur(5px);
+      text-align: center;
+    }
+    .overlay[hidden] { display: none; }
+    .dialog { width: min(100%, 290px); }
+    .eyebrow { color: #c7f36b; font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+    .dialog h2 { margin: 9px 0; font-size: clamp(28px, 9vw, 38px); line-height: 1; }
+    .dialog p { margin: 0 auto 20px; color: #bbc5c5; font-size: 14px; line-height: 1.55; }
+    button {
+      border: 0;
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .primary-button {
+      width: 100%;
+      min-height: 52px;
+      border-radius: 15px;
+      background: #c7f36b;
+      color: #17251c;
+      font-size: 15px;
+      font-weight: 900;
+      box-shadow: 0 5px 0 #8cb53e;
+    }
+    .primary-button:active { transform: translateY(2px); box-shadow: 0 3px 0 #8cb53e; }
+    .hint { display: block; margin-top: 13px; color: #9aa8a9; font-size: 11px; }
+    .install-button {
+      width: 100%;
+      min-height: 44px;
+      margin-top: 12px;
+      border: 1px solid #526166;
+      border-radius: 13px;
+      background: #1a272e;
+      color: #f5f7f8;
+      font-size: 13px;
+      font-weight: 750;
+    }
+    .install-button[hidden] { display: none; }
+    .install-hint { display: block; margin-top: 10px; color: #9aa8a9; font-size: 10px; line-height: 1.45; }
+
+    .controls { justify-content: center; }
+    .joystick {
+      position: relative;
+      width: 92px;
+      height: 92px;
+      flex: 0 0 92px;
+      overflow: hidden;
+      border: 1px solid #526166;
+      border-radius: 50%;
+      background: radial-gradient(circle, #26383d 0 48%, #1a272e 49% 100%);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .joystick::before {
+      position: absolute;
+      inset: 50% 14px auto;
+      height: 1px;
+      background: #607075;
+      content: "";
+    }
+    .joystick-arrow {
+      position: absolute;
+      top: 50%;
+      color: #c7f36b;
+      font-size: 16px;
+      line-height: 1;
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+    .joystick-arrow.left { left: 8px; }
+    .joystick-arrow.right { right: 8px; }
+    .joystick-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 38px;
+      height: 38px;
+      border: 2px solid #e2f7b6;
+      border-radius: 50%;
+      background: #c7f36b;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, .4);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    @media (max-height: 650px) {
+      .game { min-height: 0; padding-top: 10px; padding-bottom: 10px; gap: 8px; }
+      .joystick { width: 78px; height: 78px; flex-basis: 78px; }
+      .joystick-knob { width: 34px; height: 34px; }
+      .score-card { padding: 8px 12px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game" aria-label="Jogo Corrida de Rua">
+    <header>
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🏁</div>
+        <div>
+          <h1>CORRIDA DE RUA</h1>
+          <div class="subtitle" id="controllerStatus" aria-live="polite">Desvie do trânsito e vá longe</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="settings-button" id="controlsSettingsButton" type="button" aria-label="Configurações dos controles" title="Configurações dos controles">⚙</button>
+        <div class="best-pill">RECORDE <span id="best">0</span></div>
+      </div>
+    </header>
+
+    <section class="scoreboard" aria-label="Placar">
+      <div class="score-card">
+        <div class="score-label">Pontos</div>
+        <div class="score-value" id="score">0</div>
+      </div>
+      <div class="score-card rank-card">
+        <div class="score-label">Patente</div>
+        <div class="score-value" id="rank">Bronze</div>
+        <div class="rank-next" id="rankNext">Prata: 500 pts</div>
+      </div>
+      <div class="score-card speed-card">
+        <div class="score-label">Velocidade</div>
+        <div class="score-value speed-value"><span id="speed">1</span><small>×</small></div>
+      </div>
+    </section>
+
+    <section class="track-wrap" aria-label="Pista de corrida">
+      <canvas id="gameCanvas" aria-label="Seu carro está na pista. Use o joystick para desviar."></canvas>
+      <div class="overlay" id="overlay">
+        <div class="dialog">
+          <div class="eyebrow" id="eyebrow">Pronto para correr?</div>
+          <h2 id="dialogTitle">Pé na estrada.</h2>
+          <p id="dialogText">Troque de faixa para desviar dos carros. Quanto mais tempo você sobreviver, mais rápido fica!</p>
+          <button class="primary-button" id="startButton">COMEÇAR CORRIDA</button>
+          <span class="hint">Arraste o joystick, use ← → ou controle (analógico / ✕)</span>
+          <button class="install-button" id="installButton" type="button" hidden>INSTALAR NO CELULAR</button>
+          <span class="install-hint" id="installHint">No celular: use o menu do navegador e escolha “Instalar app” ou “Adicionar à Tela de Início”.</span>
+        </div>
+      </div>
+    </section>
+
+    <nav class="controls" aria-label="Controles">
+      <button class="joystick" id="joystick" type="button" aria-label="Joystick: arraste para os lados para mudar de faixa">
+        <span class="joystick-arrow left" aria-hidden="true">←</span>
+        <span class="joystick-arrow right" aria-hidden="true">→</span>
+        <span class="joystick-knob" id="joystickKnob" aria-hidden="true"></span>
+      </button>
+    </nav>
+  </main>
+
+  <dialog class="controls-dialog" id="controlsDialog" aria-labelledby="controlsDialogTitle">
+    <div class="dialog-heading">
+      <div>
+        <div class="eyebrow">Preferências</div>
+        <h2 id="controlsDialogTitle">Como quer jogar?</h2>
+      </div>
+      <button class="dialog-close" id="closeControlsDialog" type="button" aria-label="Fechar configurações">×</button>
+    </div>
+    <p class="settings-help" id="settingsHelp"></p>
+    <div class="mode-options" role="group" aria-label="Modo de controle">
+      <button class="mode-option" type="button" data-control-mode="gamepad" aria-pressed="false">
+        <span class="mode-name">Controle</span>
+        <span class="mode-detail">Analógico / direcional · ✕</span>
+      </button>
+      <button class="mode-option" type="button" data-control-mode="keyboard" aria-pressed="true">
+        <span class="mode-name">Teclado</span>
+        <span class="mode-detail">Setas ou A / D</span>
+      </button>
+    </div>
+  </dialog>
+
+  <script>
+    (() => {
+      const canvas = document.querySelector("#gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const track = document.querySelector(".track-wrap");
+      const overlay = document.querySelector("#overlay");
+      const scoreEl = document.querySelector("#score");
+      const rankEl = document.querySelector("#rank");
+      const rankNextEl = document.querySelector("#rankNext");
+      const speedEl = document.querySelector("#speed");
+      const bestEl = document.querySelector("#best");
+      const startButton = document.querySelector("#startButton");
+      const titleEl = document.querySelector("#dialogTitle");
+      const textEl = document.querySelector("#dialogText");
+      const eyebrowEl = document.querySelector("#eyebrow");
+      const subtitleEl = document.querySelector(".subtitle");
+      const controllerStatusEl = document.querySelector("#controllerStatus");
+      const joystick = document.querySelector("#joystick");
+      const joystickKnob = document.querySelector("#joystickKnob");
+      const controlsDialog = document.querySelector("#controlsDialog");
+      const settingsHelp = document.querySelector("#settingsHelp");
+      const installButton = document.querySelector("#installButton");
+      const installHint = document.querySelector("#installHint");
+
+      const laneCount = 3;
+      const ranks = [
+        { name: "Bronze", min: 0, color: "#d99a63" },
+        { name: "Prata", min: 500, color: "#d8e0e5" },
+        { name: "Ouro", min: 1500, color: "#ffd166" },
+        { name: "Platina", min: 3000, color: "#7ce7d5" },
+        { name: "Diamante", min: 5000, color: "#81c8ff" }
+      ];
+      const player = { lane: 1, x: 0, y: 0, color: "#c7f36b" };
+      const trafficColors = ["#ff755e", "#70b7ff", "#f0c45b", "#c08aff", "#f07eaa"];
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let state = "ready";
+      let traffic = [];
+      let score = 0;
+      let best = 0;
+      let roadOffset = 0;
+      let spawnTimer = 0;
+      let lastTime = 0;
+      let gamepadDirection = 0;
+      let gamepadStartPressed = false;
+      let gamepadConnected = false;
+      let controlMode = "keyboard";
+
+      function reportStorageError(error) {
+        if (!(error instanceof DOMException)) throw error;
+        subtitleEl.textContent = "Recorde não salvo neste navegador";
+      }
+
+      try {
+        best = Number(localStorage.getItem("corrida-de-rua-recorde")) || 0;
+        controlMode = localStorage.getItem("corrida-controle") === "gamepad" ? "gamepad" : "keyboard";
+      } catch (error) {
+        reportStorageError(error);
+      }
+      bestEl.textContent = best.toLocaleString("pt-BR");
+      updateRank(0);
+
+      function resize() {
+        const rect = track.getBoundingClientRect();
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = rect.width;
+        height = rect.height;
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        player.y = height * .76;
+        player.x = laneCenter(player.lane);
+        draw();
+      }
+
+      function laneCenter(lane) {
+        const roadWidth = width * .72;
+        const left = (width - roadWidth) / 2;
+        return left + roadWidth * (lane + .5) / laneCount;
+      }
+
+      function updateRank(points) {
+        const rank = getRank(points);
+        const rankIndex = ranks.indexOf(rank);
+        rankEl.textContent = rank.name;
+        rankEl.style.color = rank.color;
+        rankNextEl.textContent = rankIndex === ranks.length - 1
+          ? "Patente máxima"
+          : `${ranks[rankIndex + 1].name}: ${ranks[rankIndex + 1].min.toLocaleString("pt-BR")} pts`;
+      }
+
+      function getRank(points) {
+        for (let i = ranks.length - 1; i >= 0; i--) {
+          if (points >= ranks[i].min) return ranks[i];
+        }
+        return ranks[0];
+      }
+
+      function carPath(x, y, carWidth, carHeight) {
+        const radius = carWidth * .24;
+        ctx.beginPath();
+        ctx.roundRect(x - carWidth / 2, y - carHeight / 2, carWidth, carHeight, radius);
+      }
+
+      function drawCar(x, y, carWidth, carHeight, color, isPlayer) {
+        ctx.save();
+        ctx.shadowColor = "rgba(0, 0, 0, .28)";
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 4;
+        carPath(x, y, carWidth, carHeight);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.shadowColor = "transparent";
+        ctx.shadowOffsetY = 0;
+
+        const glassY = isPlayer ? y - carHeight * .12 : y - carHeight * .1;
+        carPath(x, glassY, carWidth * .68, carHeight * .35);
+        ctx.fillStyle = isPlayer ? "#49605a" : "#273a42";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.roundRect(x - carWidth * .33, y + carHeight * .2, carWidth * .66, carHeight * .13, carWidth * .06);
+        ctx.fillStyle = isPlayer ? "#e8f3c8" : "#ffe2a6";
+        ctx.fill();
+
+        ctx.fillStyle = "#14201e";
+        ctx.fillRect(x - carWidth * .55, y - carHeight * .31, carWidth * .11, carHeight * .2);
+        ctx.fillRect(x + carWidth * .44, y - carHeight * .31, carWidth * .11, carHeight * .2);
+        ctx.fillRect(x - carWidth * .55, y + carHeight * .13, carWidth * .11, carHeight * .2);
+        ctx.fillRect(x + carWidth * .44, y + carHeight * .13, carWidth * .11, carHeight * .2);
+        ctx.restore();
+      }
+
+      function draw() {
+        if (!width || !height) return;
+        ctx.clearRect(0, 0, width, height);
+
+        ctx.fillStyle = "#315148";
+        ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = "#3e6658";
+        for (let y = -60 + (roadOffset % 90); y < height; y += 90) {
+          ctx.fillRect(width * .06, y, width * .09, 28);
+          ctx.fillRect(width * .85, y + 38, width * .09, 28);
+        }
+
+        const roadWidth = width * .72;
+        const roadLeft = (width - roadWidth) / 2;
+        ctx.fillStyle = "#30383b";
+        ctx.fillRect(roadLeft, 0, roadWidth, height);
+        ctx.fillStyle = "#e9cf8b";
+        ctx.fillRect(roadLeft + 3, 0, 3, height);
+        ctx.fillRect(roadLeft + roadWidth - 6, 0, 3, height);
+
+        ctx.fillStyle = "rgba(255,255,255,.58)";
+        const dashHeight = Math.max(24, height * .055);
+        const dashGap = dashHeight * 1.65;
+        for (let divider = 1; divider < laneCount; divider++) {
+          const x = roadLeft + roadWidth * divider / laneCount;
+          for (let y = -dashGap + (roadOffset % dashGap); y < height; y += dashGap) {
+            ctx.fillRect(x - 1.5, y, 3, dashHeight);
+          }
+        }
+
+        const carWidth = Math.min(width * .17, 62);
+        const carHeight = carWidth * 1.55;
+        for (const car of traffic) drawCar(laneCenter(car.lane), car.y, carWidth, carHeight, car.color, false);
+        drawCar(player.x, player.y, carWidth, carHeight, player.color, true);
+
+        const vignette = ctx.createLinearGradient(0, 0, 0, height);
+        vignette.addColorStop(0, "rgba(8, 20, 19, .12)");
+        vignette.addColorStop(.5, "rgba(8, 20, 19, 0)");
+        vignette.addColorStop(1, "rgba(8, 20, 19, .2)");
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      function update(delta) {
+        if (state !== "playing") return;
+        const dt = Math.min(delta, 40) / 16.67;
+        const speed = 5 + Math.min(score / 150, 7);
+        roadOffset += speed * dt;
+        player.x += (laneCenter(player.lane) - player.x) * Math.min(1, .24 * dt);
+        spawnTimer += delta;
+
+        const spawnEvery = Math.max(440, 1050 - score * 1.8);
+        if (spawnTimer >= spawnEvery) {
+          spawnTimer = 0;
+          const lane = Math.floor(Math.random() * laneCount);
+          traffic.push({ lane, y: -70, color: trafficColors[Math.floor(Math.random() * trafficColors.length)] });
+        }
+
+        const carHeight = Math.min(width * .17, 62) * 1.55;
+        for (let i = traffic.length - 1; i >= 0; i--) {
+          const car = traffic[i];
+          car.y += speed * dt;
+          if (car.lane === player.lane && Math.abs(car.y - player.y) < carHeight * .76) {
+            endGame();
+            return;
+          }
+          if (car.y > height + carHeight) {
+            traffic.splice(i, 1);
+            score += 10;
+          }
+        }
+
+        score += delta * .012;
+        const displayedScore = Math.floor(score);
+        scoreEl.textContent = displayedScore.toLocaleString("pt-BR");
+        updateRank(displayedScore);
+        speedEl.textContent = (speed / 5).toFixed(1).replace(".", ",");
+      }
+
+      function frame(timestamp) {
+        const delta = lastTime ? timestamp - lastTime : 16.67;
+        lastTime = timestamp;
+        if (!controlsDialog.open) {
+          pollGamepad();
+          update(delta);
+        }
+        draw();
+        requestAnimationFrame(frame);
+      }
+
+      function startGame() {
+        state = "playing";
+        traffic = [];
+        score = 0;
+        roadOffset = 0;
+        spawnTimer = 0;
+        gamepadDirection = 0;
+        player.lane = 1;
+        player.x = laneCenter(player.lane);
+        scoreEl.textContent = "0";
+        updateRank(0);
+        speedEl.textContent = "1,0";
+        overlay.hidden = true;
+        lastTime = 0;
+      }
+
+      function endGame() {
+        state = "over";
+        const finalScore = Math.floor(score);
+        if (finalScore > best) {
+          best = finalScore;
+          bestEl.textContent = best.toLocaleString("pt-BR");
+          try {
+            localStorage.setItem("corrida-de-rua-recorde", String(best));
+          } catch (error) {
+            reportStorageError(error);
+          }
+        }
+        eyebrowEl.textContent = "Fim de jogo";
+        titleEl.textContent = "Boa corrida!";
+        const finalRank = getRank(finalScore);
+        textEl.textContent = `Você fez ${finalScore.toLocaleString("pt-BR")} pontos e alcançou a patente ${finalRank.name}. Tente novamente e suba de rank!`;
+        startButton.textContent = "JOGAR DE NOVO";
+        overlay.hidden = false;
+        draw();
+      }
+
+      function setGamepadConnected(connected) {
+        if (gamepadConnected === connected) return;
+        gamepadConnected = connected;
+        updateControlSettings();
+      }
+
+      function updateControlSettings() {
+        controllerStatusEl.textContent = controlMode === "gamepad"
+          ? gamepadConnected ? "Controle conectado" : "Controle não encontrado — teclado disponível"
+          : gamepadConnected ? "Controle conectado — selecione em ⚙" : "Desvie do trânsito e vá longe";
+        settingsHelp.textContent = controlMode === "gamepad"
+          ? gamepadConnected
+            ? "Controle conectado. Use o analógico esquerdo ou o direcional para mudar de faixa; ✕ inicia a corrida."
+            : "Nenhum controle encontrado. Conecte o controle ou use o teclado e o joystick de toque enquanto isso."
+          : "Use ← → ou A / D no teclado. O joystick de toque continua disponível.";
+        for (const option of document.querySelectorAll("[data-control-mode]")) {
+          option.setAttribute("aria-pressed", String(option.dataset.controlMode === controlMode));
+        }
+      }
+
+      function setControlMode(mode) {
+        controlMode = mode;
+        gamepadDirection = 0;
+        gamepadStartPressed = false;
+        updateControlSettings();
+        try {
+          localStorage.setItem("corrida-controle", controlMode);
+        } catch (error) {
+          reportStorageError(error);
+        }
+      }
+
+      function pollGamepad() {
+        if (typeof navigator.getGamepads !== "function") return;
+        const gamepads = navigator.getGamepads();
+        let gamepad = null;
+        for (const candidate of gamepads) {
+          if (candidate && candidate.connected) {
+            gamepad = candidate;
+            break;
+          }
+        }
+        setGamepadConnected(Boolean(gamepad));
+        if (controlMode !== "gamepad" || !gamepad) {
+          gamepadDirection = 0;
+          gamepadStartPressed = false;
+          return;
+        }
+
+        const buttons = gamepad.buttons;
+        const leftPressed = Boolean(buttons[14] && buttons[14].pressed);
+        const rightPressed = Boolean(buttons[15] && buttons[15].pressed);
+        const horizontal = gamepad.axes.length ? gamepad.axes[0] : 0;
+        const direction = leftPressed && !rightPressed ? -1
+          : rightPressed && !leftPressed ? 1
+          : horizontal < -.5 ? -1
+          : horizontal > .5 ? 1
+          : 0;
+
+        if (state === "playing" && direction !== 0 && direction !== gamepadDirection) {
+          move(direction);
+        }
+        gamepadDirection = direction;
+
+        const crossPressed = Boolean(buttons[0] && buttons[0].pressed);
+        const startPressed = Boolean(buttons[9] && buttons[9].pressed);
+        const shouldStart = crossPressed || startPressed;
+        if (shouldStart && !gamepadStartPressed && state !== "playing") startGame();
+        gamepadStartPressed = shouldStart;
+      }
+
+      function move(direction) {
+        if (state === "playing") player.lane = Math.max(0, Math.min(laneCount - 1, player.lane + direction));
+      }
+
+      let joystickPointerId = null;
+      let joystickLane = player.lane;
+
+      function updateJoystick(event) {
+        const rect = joystick.getBoundingClientRect();
+        const maxTravel = rect.width * .27;
+        const displacement = Math.max(-maxTravel, Math.min(maxTravel, event.clientX - (rect.left + rect.width / 2)));
+        joystickKnob.style.left = `calc(50% + ${displacement}px)`;
+        const deadZone = rect.width * .12;
+        if (displacement < -deadZone) joystickLane = 0;
+        else if (displacement > deadZone) joystickLane = laneCount - 1;
+        else joystickLane = 1;
+        if (state === "playing") player.lane = joystickLane;
+      }
+
+      joystick.addEventListener("pointerdown", event => {
+        event.preventDefault();
+        joystickPointerId = event.pointerId;
+        joystick.setPointerCapture(event.pointerId);
+        updateJoystick(event);
+      });
+      joystick.addEventListener("pointermove", event => {
+        if (event.pointerId === joystickPointerId) updateJoystick(event);
+      });
+      function releaseJoystick(event) {
+        if (event.pointerId !== joystickPointerId) return;
+        joystickPointerId = null;
+        joystickKnob.style.left = "50%";
+      }
+      joystick.addEventListener("pointerup", releaseJoystick);
+      joystick.addEventListener("pointercancel", releaseJoystick);
+      startButton.addEventListener("click", startGame);
+      document.querySelector("#controlsSettingsButton").addEventListener("click", () => {
+        updateControlSettings();
+        controlsDialog.showModal();
+      });
+      document.querySelector("#closeControlsDialog").addEventListener("click", () => controlsDialog.close());
+      for (const option of document.querySelectorAll("[data-control-mode]")) {
+        option.addEventListener("click", () => {
+          setControlMode(option.dataset.controlMode);
+          controlsDialog.close();
+        });
+      }
+      let installPrompt = null;
+      window.addEventListener("beforeinstallprompt", event => {
+        event.preventDefault();
+        installPrompt = event;
+        installButton.hidden = false;
+        installHint.textContent = "Seu celular está pronto para instalar o jogo. Toque no botão acima.";
+      });
+      installButton.addEventListener("click", async () => {
+        if (!installPrompt) return;
+        const prompt = installPrompt;
+        installPrompt = null;
+        installButton.disabled = true;
+        try {
+          await prompt.prompt();
+          const result = await prompt.userChoice;
+          installHint.textContent = result.outcome === "accepted"
+            ? "Instalação iniciada. Procure o jogo na tela inicial."
+            : "Instalação cancelada. Você pode instalar pelo menu do navegador.";
+        } catch (error) {
+          console.error("Não foi possível iniciar a instalação do jogo.", error);
+          installHint.textContent = "Não foi possível iniciar a instalação. Use o menu do navegador para adicionar o jogo à tela inicial.";
+        } finally {
+          installButton.hidden = true;
+          installButton.disabled = false;
+        }
+      });
+      window.addEventListener("appinstalled", () => {
+        installButton.hidden = true;
+        installHint.textContent = "Jogo instalado! Abra-o pela tela inicial do celular.";
+      });
+      window.addEventListener("keydown", event => {
+        if (controlsDialog.open || (controlMode === "gamepad" && gamepadConnected)) return;
+        if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") {
+          event.preventDefault();
+          move(-1);
+        } else if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") {
+          event.preventDefault();
+          move(1);
+        } else if ((event.key === " " || event.key === "Enter") && state !== "playing") {
+          event.preventDefault();
+          startGame();
+        }
+      });
+      window.addEventListener("resize", resize);
+      resize();
+      updateControlSettings();
+      requestAnimationFrame(frame);
+
+      if (!window.isSecureContext) {
+        installHint.textContent = "Para instalar e jogar offline, abra o jogo por um endereço HTTPS ou localhost.";
+      } else if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(error => {
+          console.error("Não foi possível preparar o modo offline.", error);
+          installHint.textContent = "Não foi possível preparar o modo offline. Hospede o jogo em HTTPS e tente novamente.";
+        });
+      } else {
+        installHint.textContent = "Este navegador não oferece suporte à instalação offline. Tente pelo Chrome, Edge ou Safari.";
+      }
+    })();
+  </script>
+</body>
+</html>
